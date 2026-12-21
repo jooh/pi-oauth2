@@ -4,19 +4,54 @@ Add OAuth 2.0 providers to interactive Pi. Each provider signs in through
 `/login` and lists live models in `/model`. Choose OpenAI Chat Completions
 or Responses independently for each API.
 
-## Install
+## Prerequisites
 
-With Pi 1.10.0 and Node 24, run
+You need Pi 1.10.0, Node 24 and access to an OpenAI-compatible API or
+gateway that accepts OAuth 2.0 bearer access tokens and exposes `GET /models`
+under its API base URL.
+
+**If you use an existing service**, ask its operator for a Pi provider
+configuration or the values below. You can use the same public client ID
+on multiple computers. Each user signs in with their own account.
+
+**If you operate the service**, set up a public native client for Pi with
+your identity provider once. Microsoft Entra calls this an app registration.
+Enable authorization code with PKCE (S256) and register the loopback redirect
+URI `http://127.0.0.1:8765/callback`, or supply your registered alternative.
+For remote terminals, you can enable device authorization instead. Allow the
+client to request the API permissions users need. Pi requires no client secret.
+
+Share the following settings with users.
+
+| Setting | Value to supply |
+| --- | --- |
+| `baseUrl` | API root including any version prefix, such as `https://api.example.com/v1` |
+| `api` | `openai-completions` for Chat Completions or `openai-responses` for Responses |
+| `oauth.issuer` | OAuth issuer URL from the identity provider |
+| `oauth.clientId` | Public client ID assigned to Pi |
+| `oauth.scopes` | Exact scope strings to request, if required |
+| `oauth.redirectUri` | Registered callback if different from the default |
+| `oauth.flow` | `device` for device authorization, otherwise omit for PKCE |
+
+Scopes are how OAuth clients request permissions. The names depend on the
+API and issuer. For example, one API might use `inference`, while an API
+registered with Entra might use `api://<api-app-id>/Inference.Invoke.Delegated`.
+The API's ID in that scope is distinct from Pi's client ID. Include
+`offline_access` if the issuer requires it for refresh tokens.
+
+## Install
 
 ```sh
 pi install git:github.com/jooh/pi-oauth2
 ```
 
-## Configure
+## Configure Pi
 
-Create `oauth2.json` in your Pi agent directory (normally `~/.pi/agent`).
-Use a unique lowercase identifier for each provider. Don't reuse another
-extension's or built-in provider's name.
+Save the supplied configuration as `oauth2.json` in your Pi agent directory
+(normally `~/.pi/agent`). If you received individual settings, replace the
+example values below. If the file already exists, add the new entry under
+`providers`. Choose a unique lowercase name such as `team-ai` for use in
+`/login`.
 
 ```json
 {
@@ -34,17 +69,15 @@ extension's or built-in provider's name.
 }
 ```
 
-1. Register a public client with your identity provider. For the default
-   authorization code flow, enable PKCE with S256 and register the exact redirect
-   URI `http://127.0.0.1:8765/callback`. Use the delegated scopes your API
-   requires. Request offline access if your issuer needs it to issue refresh tokens.
-2. Start Pi or run `/reload`. Select the provider in `/login` or run
-   `/login team-ai`. Complete browser sign-in.
-3. Choose a discovered model in `/model`. Pi 1.10 may report no default model
-   on first login. Select one manually after discovery finishes.
-4. Use `/oauth2-refresh` to retry discovery and `/logout` to remove credentials.
+## Sign in
 
-## Configuration
+1. Start Pi or run `/reload`. Select the provider in `/login` or run
+   `/login team-ai`. Complete browser sign-in.
+2. Choose a discovered model in `/model`. Pi 1.10 may report no default model
+   on first login. Select one manually after discovery finishes.
+3. Use `/oauth2-refresh` to retry discovery and `/logout` to remove credentials.
+
+## Configuration reference
 
 - `baseUrl` is the API root including any version prefix. Use HTTPS. HTTP is
   allowed for a loopback API. Pi sends a bearer access token to this API.
