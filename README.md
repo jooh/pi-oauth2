@@ -93,3 +93,7 @@ The CLI smoke test uses a Unix PTY, Python 3, OpenSSL 3 or
 later, a temporary local TLS issuer, and a disposable Pi profile. It installs
 the packed extension offline using npm's populated cache and verifies
 sign-in, streaming and rediscovery after changing the catalog.
+
+## License
+
+[MIT](LICENSE)

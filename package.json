@@ -2,6 +2,11 @@
   "name": "pi-oauth2",
   "version": "0.1.1",
   "description": "OAuth 2.0 and live model discovery for OpenAI-compatible providers in Pi",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/jooh/pi-oauth2.git"
+  },
   "type": "module",
   "keywords": [
     "pi-package"
