@@ -90,7 +90,7 @@ def wait_for(text):
 with tempfile.TemporaryDirectory() as temp:
     home = Path(temp)
     tar = subprocess.check_output(["npm", "pack", "--silent", "--pack-destination", temp], cwd=ROOT, text=True).strip()
-    subprocess.run(["npm", "install", "--offline", "--ignore-scripts", "--legacy-peer-deps",
+    subprocess.run(["npm", "install", "--prefer-offline", "--ignore-scripts", "--legacy-peer-deps",
                     "--no-audit", "--prefix", temp, str(home / tar)], check=True)
     subprocess.run(["openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
                     "-subj", "/CN=localhost", "-addext", "subjectAltName=IP:127.0.0.1",

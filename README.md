@@ -91,7 +91,7 @@ Install development dependencies with `npm ci --ignore-scripts`. Run
 `npm run typecheck`, `npm test` and `python3 test/cli.py`.
 The CLI smoke test uses a Unix PTY, Python 3, OpenSSL 3 or
 later, a temporary local TLS issuer, and a disposable Pi profile. It installs
-the packed extension offline using npm's populated cache and verifies
+the packed extension with npm and verifies
 sign-in, streaming and rediscovery after changing the catalog.
 
 ## License
