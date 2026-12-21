@@ -117,7 +117,9 @@ with tempfile.TemporaryDirectory() as temp:
     env = dict(HOME=temp, TERM="xterm-256color", PATH=temp + ":" + os.environ["PATH"],
                PI_CODING_AGENT_DIR=str(profile), NODE_EXTRA_CA_CERTS=str(home / "cert"),
                PI_SKIP_VERSION_CHECK="1", BROWSER=str(home / "open"))
-    args = [str(PI), "-e", str(home / "node_modules/pi-oauth2/src/index.ts"),
+    package = home / "node_modules/pi-oauth2"
+    subprocess.run([str(PI), "install", str(package)], cwd=temp, env=env, check=True, timeout=30)
+    args = [str(PI),
             "--no-session", "--no-tools", "--no-skills", "--no-context-files"]
     for first in (True, False):
         output = queue.Queue()

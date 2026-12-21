@@ -4,11 +4,15 @@ Add OAuth 2.0 providers to interactive Pi. Each provider signs in through
 `/login` and lists live models in `/model`. Choose OpenAI Chat Completions
 or Responses independently for each API.
 
-## Try it
+## Install
 
-Use Pi 1.10.0 and Node 24. From this checkout run `npm ci --ignore-scripts`,
-then `pi -e ./src/index.ts`. For persistent installation use
-`pi install /absolute/path/to/checkout` after installing dependencies.
+With Pi 1.10.0 and Node 24, run
+
+```sh
+pi install git:github.com/jooh/pi-oauth2
+```
+
+## Configure
 
 Create `oauth2.json` in your Pi agent directory (normally `~/.pi/agent`).
 Use a unique lowercase identifier for each provider. Don't reuse another
@@ -83,8 +87,9 @@ and `--list-models` paths do not reliably load dynamic extension catalogs.
 
 ## Development
 
-Run `npm run typecheck`, `npm test` and `python3 test/cli.py` after installing
-dependencies. The CLI smoke test uses a Unix PTY, Python 3, OpenSSL 3 or
+Install development dependencies with `npm ci --ignore-scripts`. Run
+`npm run typecheck`, `npm test` and `python3 test/cli.py`.
+The CLI smoke test uses a Unix PTY, Python 3, OpenSSL 3 or
 later, a temporary local TLS issuer, and a disposable Pi profile. It installs
 the packed extension offline using npm's populated cache and verifies
 sign-in, streaming and rediscovery after changing the catalog.
