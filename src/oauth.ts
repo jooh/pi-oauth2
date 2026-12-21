@@ -66,7 +66,6 @@ async function browser(
   const params = {
     client_id: c.clientId,
     response_type: "code",
-    redirect_uri: c.redirectUri,
     state,
     code_challenge_method: "S256",
     code_challenge: await oauth.calculatePKCECodeChallenge(verifier),
@@ -85,6 +84,16 @@ async function browser(
           : redirect.hostname,
     );
     await once(server, "listening", { signal });
+    // Bind first so an ephemeral callback port is reserved through the exchange.
+    const address = server.address();
+    if (!address || typeof address === "string")
+      throw Error("No callback listener");
+    let redirectUri = c.redirectUri;
+    if (redirect.port === "0") {
+      redirect.port = String(address.port);
+      redirectUri = redirect.href;
+    }
+    url.searchParams.set("redirect_uri", redirectUri);
     const result = new Promise<URLSearchParams>((resolve, reject) => {
       signal.addEventListener("abort", () => reject(signal.reason), {
         once: true,
@@ -124,7 +133,7 @@ async function browser(
       client,
       oauth.None(),
       code,
-      c.redirectUri,
+      redirectUri,
       verifier,
       { signal: timeout(signal) },
     );

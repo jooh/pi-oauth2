@@ -47,6 +47,8 @@ extension's or built-in provider's name.
 - `api` defaults to `openai-completions`. Use `openai-responses` for Responses.
 - Set `oauth.flow` to `device` for Device Authorization on a remote terminal.
   Enable that grant at the issuer. The default `pkce` uses a local browser.
+  If your issuer accepts variable loopback ports, use
+  `http://localhost:0/callback` to let the OS assign a free port.
   To change its callback set `oauth.redirectUri` to a loopback HTTP URL with a port.
 - The extension tries OpenID Connect discovery, then OAuth authorization server
   metadata on a 404. The issuer must match. Override `oauth.tokenEndpoint`,

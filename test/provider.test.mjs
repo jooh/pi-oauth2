@@ -155,14 +155,15 @@ for (const flow of ["pkce", "device"])
             access_token: "new",
             refresh_token: undefined,
           });
-        if (flow === "pkce")
+        if (flow === "pkce") {
+          assert.equal(body.get("redirect_uri"), expectedRedirect);
           assert.equal(
             createHash("sha256")
               .update(body.get("code_verifier"))
               .digest("base64url"),
             challenge,
           );
-        else if (!polls++)
+        } else if (!polls++)
           return Response.json(
             { error: "authorization_pending" },
             { status: 400 },
@@ -175,10 +176,14 @@ for (const flow of ["pkce", "device"])
         baseUrl,
         api,
         headers: { "x-session": "{sessionId}" },
-        oauth: { ...options.oauth, flow },
+        oauth: {
+          ...options.oauth,
+          flow,
+          redirectUri: "http://127.0.0.1:0/callback",
+        },
       });
       const p = makeProvider("sample", cfg, (m) => warnings.push(m));
-      let callback;
+      let callback, expectedRedirect;
       const credential = await p.auth.oauth.login({
         signal,
         notify(event) {
@@ -189,6 +194,8 @@ for (const flow of ["pkce", "device"])
           const url = new URL(event.url);
           challenge = url.searchParams.get("code_challenge");
           const redirect = new URL(url.searchParams.get("redirect_uri"));
+          expectedRedirect = redirect.href;
+          assert.ok(Number(redirect.port) > 0);
           callback = (async () => {
             assert.equal(
               (await original(redirect + "?code=x&state=bad")).status,

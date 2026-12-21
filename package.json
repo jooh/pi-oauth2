@@ -1,6 +1,6 @@
 {
   "name": "pi-oauth2",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "OAuth 2.0 and live model discovery for OpenAI-compatible providers in Pi",
   "type": "module",
   "keywords": [
