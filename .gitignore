@@ -1,0 +1,4 @@
+node_modules/
+oauth2.json
+auth.json
+*.tgz
