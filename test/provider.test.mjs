@@ -40,9 +40,9 @@ test("validation and overrides", () => {
     ...options,
     modelOverrides: { custom: { contextWindow: 32000 } },
   });
-  assert.equal(model(c, "sample", "custom").contextWindow, 32000);
-  assert.equal(model(c, "sample", "unknown").reasoning, false);
-  assert.equal(model(c, "sample", "unknown").maxTokens, 2048);
+  assert.equal(model(c, "sample", { id: "custom" }).contextWindow, 32000);
+  assert.equal(model(c, "sample", { id: "unknown" }).reasoning, false);
+  assert.equal(model(c, "sample", { id: "unknown" }).maxTokens, 2048);
 });
 
 async function listen(t, handler) {
@@ -112,7 +112,17 @@ for (const flow of ["pkce", "device"])
   for (const api of ["openai-completions", "openai-responses"])
     test(flow + " " + api, async (t) => {
       let tools = false,
-        listing = { data: [{ id: "sample-model" }] },
+        listing = {
+          data: [
+            {
+              id: "sample-model",
+              limit: { context: 64000, output: 4096 },
+              capabilities: {
+                reasoning: { supported: true, effort: ["low", "high", "max"] },
+              },
+            },
+          ],
+        },
         challenge,
         polls = 0;
       const baseUrl = await listen(t, (req, res) => {
@@ -219,16 +229,34 @@ for (const flow of ["pkce", "device"])
       const ctx = { publish, signal, credential, allowNetwork: true };
       await p.refreshModels(ctx);
       assert.equal(p.getModels()[0].id, "sample-model");
+      assert.equal(p.getModels()[0].contextWindow, 64000);
+      assert.equal(p.getModels()[0].maxTokens, 4096);
+      assert.equal(p.getModels()[0].thinkingLevelMap.medium, null);
       for (tools of [false, true]) {
         const context = normalizeContext({
           messages: [{ role: "user", content: "Hi", timestamp: Date.now() }],
         });
+        let payload;
         const result = await p
           .streamSimple(p.getModels()[0], context, {
             apiKey: credential.access,
             sessionId: "conversation",
+            reasoning: "low",
+            onPayload(body) {
+              payload = body;
+            },
           })
           .result();
+        if (api === "openai-responses") {
+          assert.equal(payload.max_output_tokens, 4096);
+          assert.equal(payload.reasoning.effort, "low");
+        } else {
+          assert.equal(
+            payload.max_completion_tokens ?? payload.max_tokens,
+            4096,
+          );
+          assert.equal(payload.reasoning_effort, "low");
+        }
         assert.equal(
           result.content[0]?.type,
           tools ? "toolCall" : "text",
