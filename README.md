@@ -72,10 +72,37 @@ Register a single **public client** (no client secret) with your identity provid
 - **Google Cloud / Google OAuth:** Google's standard desktop OAuth 2.0 clients (`accounts.google.com`) require a `client_secret` even with PKCE, so they cannot be used directly with `pi-oauth2`. On GCP, place a standard secretless-PKCE OIDC provider (such as Keycloak, Okta, Auth0, or Dex) in front of your gateway.
 - **Okta / Auth0 / Keycloak (other OIDC providers):** Create a native/public client (no client secret) with PKCE (S256) and/or Device Authorization enabled, register the loopback redirect URI, and use the provider's OIDC issuer URL.
 
+## Model discovery
+
+The extension calls `GET {baseUrl}/models`. A standard listing such as `{"data":[{"id":"example"}]}` is enough. A gateway can also advertise capabilities directly.
+
+```json
+{
+  "data": [
+    {
+      "id": "example",
+      "limit": { "context": 1000000, "output": 384000 },
+      "modalities": { "input": ["text", "image/png"] },
+      "capabilities": {
+        "reasoning": { "supported": true, "effort": ["low", "high", "max"] }
+      }
+    }
+  ]
+}
+```
+
+Each field is resolved independently, in priority order.
+
+1. Explicit `modelOverrides` for the exact ID.
+2. Valid metadata in the live listing. The extension understands OpenCode fields like those above, DeepSeek's `context_window`, `max_output_tokens`, `input_modalities` and `effort.supported_levels`, and OpenRouter's `context_length`, `top_provider.max_completion_tokens`, `architecture.input_modalities` and reasoning support in `supported_parameters`. Unknown or malformed optional fields are ignored.
+3. Exact ID matches in Pi's built-in catalogs. The extension uses the smallest context and output limits independently, common input types and unanimous reasoning support. It uses shared thinking levels when available.
+4. Unknown models default to text only, reasoning off, 8192 context and 2048 max output.
+
+The listing can supply a display name. Cost estimates use an explicit override, the first matching Pi catalog entry or zero. The configured API, base URL, headers and OAuth settings always control requests. Discovery failures clear the in-memory list and show a warning.
+
 ## Runtime notes
 
 - **Credentials:** Pi stores and refreshes OAuth tokens in its agent directory — protect that directory and only configure trusted issuers and gateways. Changing `baseUrl` or any `oauth` setting requires signing in again.
-- **Model discovery:** Calls `GET {baseUrl}/models` and expects `{"data":[{"id":"..."}]}`. Exact IDs inherit Pi's built-in catalog metadata when unambiguous; unknown models default to text-only, reasoning off, 8192 context, 2048 max output, and zero cost. Discovery failures clear the in-memory list and show a warning.
 - **Pi 1.10 caveat:** Use interactive `/login` and `/model`. Standalone `pi auth login` and `--list-models` do not reliably load dynamic extension catalogs.
 
 ## Development

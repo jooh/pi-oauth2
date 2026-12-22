@@ -8,7 +8,7 @@ import {
   getBuiltinModels,
   getBuiltinProviders,
 } from "@earendil-works/pi-ai/providers/all";
-import { z } from "zod";
+import { listing, metadata, type Entry } from "./metadata.ts";
 import type { Config } from "./config.ts";
 import { authentication } from "./oauth.ts";
 
@@ -26,26 +26,14 @@ export const reserved = new Set<string>([
   "constructor",
   "prototype",
 ]);
-const listing = z.object({
-  data: z.array(z.object({ id: z.string().trim().min(1) })),
-});
 
 export function model(
   config: Config,
   provider: string,
-  id: string,
+  entry: Entry,
 ): Model<Api> {
-  const matches = catalog.get(id) ?? [];
-  const first = matches[0];
-  const known = matches.every(
-    (m) =>
-      m.contextWindow === first.contextWindow &&
-      m.maxTokens === first.maxTokens &&
-      m.reasoning === first.reasoning &&
-      m.input.join() === first.input.join(),
-  )
-    ? first
-    : undefined;
+  const { id } = entry;
+  const info = metadata(entry, catalog.get(id) ?? []);
   const overrides = Object.hasOwn(config.modelOverrides, id)
     ? config.modelOverrides[id]
     : {};
@@ -54,13 +42,10 @@ export function model(
     provider,
     api: config.api,
     baseUrl: config.baseUrl,
-    name: known?.name ?? id,
-    input: known?.input ?? ["text"],
-    reasoning: known?.reasoning ?? false,
-    contextWindow: known?.contextWindow ?? 8192,
-    maxTokens: known?.maxTokens ?? 2048,
-    cost: known?.cost ?? { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
+    ...info,
     ...overrides,
+    thinkingLevelMap:
+      overrides.reasoning === false ? undefined : info.thinkingLevelMap,
   };
 }
 
@@ -118,8 +103,10 @@ export function makeProvider(
         }
         reason = "invalid model list";
         const { data } = listing.parse(await res.json());
-        const ids = new Set(data.map((m) => m.id));
-        await publish([...ids].map((key) => model(c, id, key)));
+        const entries = new Map(data.map((m) => [m.id, m]));
+        await publish(
+          [...entries.values()].map((entry) => model(c, id, entry)),
+        );
       } catch {
         if (ctx.signal.aborted) return;
         if (await publish([]))
