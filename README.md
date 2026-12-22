@@ -4,9 +4,11 @@ Add OAuth 2.0 providers to interactive Pi. Each provider signs in through
 `/login` and lists live models in `/model`. Choose OpenAI Chat Completions
 or Responses independently for each API.
 
+Useful for LLM gateways that support oauth like Agent Gateway, LiteLLM, Bicep.
+
 ## Prerequisites
 
-You need Pi 1.10.0, Node 24 and access to an OpenAI-compatible API or
+You need Pi (developed for 1.10.0), Node 24 and access to an OpenAI-compatible API or
 gateway that accepts OAuth 2.0 bearer access tokens and exposes `GET /models`
 under its API base URL.
 
