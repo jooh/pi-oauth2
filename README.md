@@ -1,22 +1,22 @@
 # pi-oauth2
 
-Add OAuth 2.0 providers to interactive Pi. Each provider signs in through
-`/login` and lists live models in `/model`. Choose OpenAI Chat Completions
-or Responses independently for each API.
+Add OAuth 2.0 providers with live model discovery to interactive Pi. Sign in with `/login`, pick live models in `/model`, and choose OpenAI Chat Completions or Responses per provider.
 
-## Install
+Built for OpenAI-compatible APIs and LLM gateways that authenticate users with OAuth 2.0 bearer tokens (such as Agent Gateway or LiteLLM) and expose `GET /models`.
 
-With Pi 1.10.0 and Node 24, run
+## Quick start
+
+**Requirements:** Pi 1.10+, Node 22.18+, and an `oauth2.json` config (or OAuth settings) from your service admin.
+
+### 1. Install
 
 ```sh
 pi install git:github.com/jooh/pi-oauth2
 ```
 
-## Configure
+### 2. Configure
 
-Create `oauth2.json` in your Pi agent directory (normally `~/.pi/agent`).
-Use a unique lowercase identifier for each provider. Don't reuse another
-extension's or built-in provider's name.
+Save your provider config to `~/.pi/agent/oauth2.json` (or your custom Pi agent directory). If the file already exists, add another entry under `providers` using a unique lowercase ID (letters, digits, `-`, `_`).
 
 ```json
 {
@@ -34,65 +34,60 @@ extension's or built-in provider's name.
 }
 ```
 
-1. Register a public client with your identity provider. For the default
-   authorization code flow, enable PKCE with S256 and register the exact redirect
-   URI `http://127.0.0.1:8765/callback`. Use the delegated scopes your API
-   requires. Request offline access if your issuer needs it to issue refresh tokens.
-2. Start Pi or run `/reload`. Select the provider in `/login` or run
-   `/login team-ai`. Complete browser sign-in.
-3. Choose a discovered model in `/model`. Pi 1.10 may report no default model
-   on first login. Select one manually after discovery finishes.
-4. Use `/oauth2-refresh` to retry discovery and `/logout` to remove credentials.
+### 3. Sign in
 
-## Configuration
+1. Start Pi (or run `/reload`) and sign in with `/login team-ai` (or choose the provider from `/login`).
+2. Select a discovered model in `/model`. Pi 1.10 may not set a default model automatically on first login.
+3. Use `/oauth2-refresh` to reload the model list, and `/logout` to clear saved credentials.
 
-- `baseUrl` is the API root including any version prefix. Use HTTPS. HTTP is
-  allowed for a loopback API. Pi sends a bearer access token to this API.
-- `api` defaults to `openai-completions`. Use `openai-responses` for Responses.
-- Set `oauth.flow` to `device` for Device Authorization on a remote terminal.
-  Enable that grant at the issuer. The default `pkce` uses a local browser.
-  If your issuer accepts variable loopback ports, use
-  `http://localhost:0/callback` to let the OS assign a free port.
-  To change its callback set `oauth.redirectUri` to a loopback HTTP URL with a port.
-- The extension tries OpenID Connect discovery, then OAuth authorization server
-  metadata on a 404. The issuer must match. Override `oauth.tokenEndpoint`,
-  `oauth.authorizationEndpoint` or `oauth.deviceAuthorizationEndpoint` as needed.
-  Supplying both endpoints for the selected flow skips discovery. Keep the
-  issuer configured. OAuth endpoints must use HTTPS.
-- Optional provider `headers` are sent to the API only. For example,
-  `{"X-Conversation": "{sessionId}"}` uses Pi's session ID when available
-  and a process-local identifier otherwise. Keep credentials out of headers.
-- `modelOverrides` maps exact model IDs to optional `name`, `input` (text or
-  image), `reasoning`, `contextWindow`, `maxTokens`, and `cost` (input, output,
-  cacheRead and cacheWrite per million tokens). For example,
-  `{"custom-chat": {"contextWindow": 32768, "maxTokens": 4096}}`.
-  Overrides never add unavailable models.
+## Configuration reference
 
-## Runtime behavior
+| Field | Default | Description |
+| --- | --- | --- |
+| `baseUrl` | *required* | API root including version prefix (e.g. `https://api.example.com/v1`). HTTPS required (HTTP allowed for loopback). |
+| `api` | `openai-completions` | Wire protocol: `openai-completions` or `openai-responses`. |
+| `name` | provider key | Optional display name shown in Pi. |
+| `headers` | `{}` | Extra headers sent to the API only (never auth headers). Supports `{sessionId}` interpolation, e.g. `{"X-Session-Id": "{sessionId}"}`. |
+| `modelOverrides` | `{}` | Per-model metadata overrides keyed by exact model ID (`name`, `input` (`["text"]`/`["image"]`), `reasoning`, `contextWindow`, `maxTokens`, `cost` per million tokens). Never adds models absent from `/models`. |
+| `oauth.issuer` | *required* | OAuth/OIDC issuer URL. Used for discovery (`/.well-known/openid-configuration`, falling back to `/.well-known/oauth-authorization-server` on 404). |
+| `oauth.clientId` | *required* | Public OAuth 2.0 client ID. No client secret is used. |
+| `oauth.scopes` | `[]` | Scopes to request. Include `offline_access` if your issuer requires it for refresh tokens. |
+| `oauth.flow` | `pkce` | `pkce` (local browser callback) or `device` (Device Authorization Grant for remote/headless terminals). |
+| `oauth.redirectUri` | `http://127.0.0.1:8765/callback` | Loopback HTTP callback URL with a port. Use port `0` (e.g. `http://localhost:0/callback`) for an ephemeral port if your IdP allows dynamic loopback ports. |
+| `oauth.*Endpoint` | discovered | Optional HTTPS overrides: `authorizationEndpoint`, `tokenEndpoint`, `deviceAuthorizationEndpoint`. Providing both endpoints for the active flow skips discovery. |
 
-Pi stores and refreshes OAuth credentials in its agent profile. Protect that
-directory. Sign in again after changing the API URL or OAuth settings.
-Use only trusted issuer and gateway URLs. No client secret is supported.
+## Admin setup
 
-Discovery expects `GET {baseUrl}/models` to return
-`{"data":[{"id":"custom-chat"}]}`. The extension treats these as chat models.
-Exact IDs inherit Pi catalog capabilities when matches agree. Other models
-start text-only with reasoning off, an 8192-token context and a 2048-token
-output limit. Zero cost means unknown for unmatched models.
+Register a single **public client** (no client secret) with your identity provider. All users share the same `clientId` and sign in with their own accounts.
 
-Only the current process holds the list. A discovery failure empties the
-affected list and shows a warning. Pi controls when network refresh runs.
-In Pi 1.10 use interactive `/login` and `/model`. The standalone `pi auth login`
-and `--list-models` paths do not reliably load dynamic extension catalogs.
+1. Enable **Authorization Code + PKCE (S256)** and register the loopback redirect URI `http://127.0.0.1:8765/callback` (or your chosen loopback URI).
+2. For SSH or headless environments, enable **Device Authorization Grant** and set `"flow": "device"` in the config you share.
+3. Grant the client the delegated API scopes your gateway requires.
+4. Share a ready-to-paste `oauth2.json` snippet with your users.
+
+### Identity provider notes
+
+- **AWS Cognito:** Create a User Pool app client **without a client secret**, enable Authorization code grant, and add `http://127.0.0.1:8765/callback` to Allowed callback URLs. Set `issuer` to `https://cognito-idp.<region>.amazonaws.com/<user-pool-id>` and request your resource server scopes (e.g. `<resource-server>/<scope>`).
+- **Microsoft Entra ID:** Create an app registration with a **Mobile and desktop applications** platform redirect URI (`http://127.0.0.1:8765/callback`), or enable public client flows for device code. Set `issuer` to `https://login.microsoftonline.com/<tenant-id>/v2.0`. Delegated API scopes typically look like `api://<api-app-id>/<scope>` (using the API's app ID, not Pi's client ID) plus `offline_access`.
+- **Google Cloud / Google OAuth:** Google's standard desktop OAuth 2.0 clients (`accounts.google.com`) require a `client_secret` even with PKCE, so they cannot be used directly with `pi-oauth2`. On GCP, place a standard secretless-PKCE OIDC provider (such as Keycloak, Okta, Auth0, or Dex) in front of your gateway.
+- **Okta / Auth0 / Keycloak (other OIDC providers):** Create a native/public client (no client secret) with PKCE (S256) and/or Device Authorization enabled, register the loopback redirect URI, and use the provider's OIDC issuer URL.
+
+## Runtime notes
+
+- **Credentials:** Pi stores and refreshes OAuth tokens in its agent directory — protect that directory and only configure trusted issuers and gateways. Changing `baseUrl` or any `oauth` setting requires signing in again.
+- **Model discovery:** Calls `GET {baseUrl}/models` and expects `{"data":[{"id":"..."}]}`. Exact IDs inherit Pi's built-in catalog metadata when unambiguous; unknown models default to text-only, reasoning off, 8192 context, 2048 max output, and zero cost. Discovery failures clear the in-memory list and show a warning.
+- **Pi 1.10 caveat:** Use interactive `/login` and `/model`. Standalone `pi auth login` and `--list-models` do not reliably load dynamic extension catalogs.
 
 ## Development
 
-Install development dependencies with `npm ci --ignore-scripts`. Run
-`npm run typecheck`, `npm test` and `python3 test/cli.py`.
-The CLI smoke test uses a Unix PTY, Python 3, OpenSSL 3 or
-later, a temporary local TLS issuer, and a disposable Pi profile. It installs
-the packed extension with npm and verifies
-sign-in, streaming and rediscovery after changing the catalog.
+```sh
+npm ci --ignore-scripts
+npm run typecheck
+npm test
+python3 test/cli.py
+```
+
+The CLI smoke test (`test/cli.py`) requires Python 3, OpenSSL 3+, and a Unix PTY. It packs and installs the extension into a disposable Pi profile against a local TLS issuer and verifies login, streaming, and model rediscovery.
 
 ## License
 
